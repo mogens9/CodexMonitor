@@ -122,4 +122,38 @@ describe("useModels", () => {
       expect(result.current.selectedEffort).toBe("high");
     });
   });
+
+  it("adds and selects preferred custom models missing from provider list", async () => {
+    vi.mocked(getModelList).mockResolvedValueOnce({
+      result: {
+        data: [
+          {
+            id: "remote-1",
+            model: "gpt-5.1",
+            displayName: "GPT-5.1",
+            supportedReasoningEfforts: [],
+            defaultReasoningEffort: null,
+            isDefault: true,
+          },
+        ],
+      },
+    });
+    vi.mocked(getConfigModel).mockResolvedValueOnce(null);
+
+    const { result } = renderHook(() =>
+      useModels({
+        activeWorkspace: workspace,
+        preferredModelId: "claude-3-7-sonnet",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(result.current.selectedModelId).toBe("claude-3-7-sonnet"),
+    );
+
+    expect(result.current.models[0]).toMatchObject({
+      id: "claude-3-7-sonnet",
+      model: "claude-3-7-sonnet",
+    });
+  });
 });

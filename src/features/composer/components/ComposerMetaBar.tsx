@@ -3,6 +3,8 @@ import { BrainCog, SlidersHorizontal } from "lucide-react";
 import type { AccessMode, ThreadTokenUsage } from "../../../types";
 import type { CodexArgsOption } from "../../threads/utils/codexArgsProfiles";
 
+const CUSTOM_MODEL_OPTION_VALUE = "__custom_model__";
+
 type ComposerMetaBarProps = {
   disabled: boolean;
   collaborationModes: { id: string; label: string }[];
@@ -64,6 +66,25 @@ export function ComposerMetaBar({
       (mode) => mode.id === "default" || mode.id === "plan",
     );
   const planSelected = selectedCollaborationModeId === (planMode?.id ?? "");
+  const handleModelChange = (value: string) => {
+    if (value !== CUSTOM_MODEL_OPTION_VALUE) {
+      onSelectModel(value);
+      return;
+    }
+
+    const entered = window.prompt(
+      "Enter a model ID (for example: claude-3-7-sonnet)",
+      selectedModelId ?? "",
+    );
+    if (entered === null) {
+      return;
+    }
+    const trimmed = entered.trim();
+    if (!trimmed) {
+      return;
+    }
+    onSelectModel(trimmed);
+  };
 
   return (
     <div className="composer-bar">
@@ -167,7 +188,7 @@ export function ComposerMetaBar({
             className="composer-select composer-select--model"
             aria-label="Model"
             value={selectedModelId ?? ""}
-            onChange={(event) => onSelectModel(event.target.value)}
+            onChange={(event) => handleModelChange(event.target.value)}
             disabled={disabled}
           >
             {models.length === 0 && <option value="">No models</option>}
@@ -176,6 +197,7 @@ export function ComposerMetaBar({
                 {model.displayName || model.model}
               </option>
             ))}
+            <option value={CUSTOM_MODEL_OPTION_VALUE}>Custom model ID...</option>
           </select>
         </div>
         <div className="composer-select-wrap composer-select-wrap--effort">
