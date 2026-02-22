@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DebugEntry, ModelOption, WorkspaceInfo } from "../../../types";
 import { getConfigModel, getModelList } from "../../../services/tauri";
 import {
+  formatModelSlug,
   normalizeEffortValue,
   parseModelListResponse,
 } from "../utils/modelListResponse";
@@ -15,6 +16,42 @@ type UseModelsOptions = {
 };
 
 const CONFIG_MODEL_DESCRIPTION = "Configured in CODEX_HOME/config.toml";
+const MANUAL_MODEL_DESCRIPTION = "Manually entered model ID";
+
+const normalizeModelId = (value: string | null | undefined): string | null => {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+};
+
+const prependModelIfMissing = (
+  models: ModelOption[],
+  rawModelId: string | null | undefined,
+  description: string,
+) => {
+  const modelId = normalizeModelId(rawModelId);
+  if (!modelId) {
+    return models;
+  }
+  if (findModelByIdOrModel(models, modelId)) {
+    return models;
+  }
+  const displayModel = formatModelSlug(modelId) || modelId;
+  return [
+    {
+      id: modelId,
+      model: modelId,
+      displayName: `${displayModel} (custom)`,
+      description,
+      supportedReasoningEfforts: [],
+      defaultReasoningEffort: null,
+      isDefault: false,
+    },
+    ...models,
+  ];
+};
 
 const findModelByIdOrModel = (
   models: ModelOption[],
@@ -88,8 +125,14 @@ export function useModels({
   }, [selectedEffort]);
 
   const setSelectedModelId = useCallback((next: string | null) => {
+    const normalizedNext = normalizeModelId(next);
     hasUserSelectedModel.current = true;
-    setSelectedModelIdState(next);
+    if (normalizedNext) {
+      setModels((current) =>
+        prependModelIfMissing(current, normalizedNext, MANUAL_MODEL_DESCRIPTION),
+      );
+    }
+    setSelectedModelIdState(normalizedNext);
   }, []);
 
   const setSelectedEffort = useCallback((next: string | null) => {
@@ -203,7 +246,7 @@ export function useModels({
       });
       setConfigModel(configModelFromConfig);
       const dataFromServer: ModelOption[] = parseModelListResponse(response);
-      const data = (() => {
+      let data = (() => {
         if (!configModelFromConfig) {
           return dataFromServer;
         }
@@ -224,6 +267,16 @@ export function useModels({
         };
         return [configOption, ...dataFromServer];
       })();
+      data = prependModelIfMissing(
+        data,
+        preferredModelId,
+        MANUAL_MODEL_DESCRIPTION,
+      );
+      data = prependModelIfMissing(
+        data,
+        selectedModelId,
+        MANUAL_MODEL_DESCRIPTION,
+      );
       setModels(data);
       lastFetchedWorkspaceId.current = workspaceId;
       const defaultModel = pickDefaultModel(data, configModelFromConfig);
